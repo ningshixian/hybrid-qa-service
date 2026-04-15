@@ -1,0 +1,92 @@
+# 应用基础信息与本地文件路径
+app:
+  name: hybrid-qa-service
+  version: 0.1.0
+  environment: dev
+  data_path: ./data/demo_qa.json
+  artifacts_dir: ./artifacts
+  index_manifest_path: ./artifacts/indexes/manifest.json
+
+# FastAPI 服务配置
+api:
+  host: 0.0.0.0
+  port: 8080
+  cors_origins:
+    - "*"
+
+# MySQL 作为源数据仓库，仅负责原始知识拉取
+mysql:
+  url: mysql+pymysql://hybrid_user:hybrid_pass@localhost:3306/hybrid_source
+  source_table: source_knowledge
+  batch_size: 100
+
+# PostgreSQL 负责存放规范化文档、规则和审计日志
+postgres:
+  url: sqlite+pysqlite:///./artifacts/hybrid_qa.db
+
+# Kafka 传递原始事件和规范化事件
+kafka:
+  bootstrap_servers:
+    - localhost:9092
+  raw_topic: knowledge_raw_events
+  normalized_topic: knowledge_normalized_events
+  group_id: hybrid-qa-service
+
+redis:
+  url: redis://localhost:6379/0
+  ttl_seconds: 300
+
+# Pathway Worker 开关；本地 demo 默认关闭，使用纯 Python 标准化流程
+pathway:
+  enabled: false
+  rules_table: business_rules
+
+# 检索阶段的默认参数
+retrieval:
+  default_mode: hybrid
+  default_top_k: 5
+  dense_candidates: 50
+  bm25_candidates: 50
+  fused_candidates: 40
+  rerank_candidates: 20
+  fusion_weights:
+    dense: 0.6
+    bm25: 0.4
+  final_score_weights:
+    fused: 0.3
+    rerank: 0.7
+  bm25_rebuild_interval_seconds: 30
+  bm25_rebuild_event_threshold: 200
+  dense_index_path: ./artifacts/indexes/current/dense.pkl
+  sparse_index_path: ./artifacts/indexes/current/bm25.pkl
+
+# 重排阶段配置：默认启用 CrossEncoder，LLM reranker 按需开启
+rerank:
+  cross_encoder_model: cross-encoder/ms-marco-MiniLM-L-6-v2
+  enable_llm: false
+  llm_provider: ""
+
+# ETL 调度参数
+etl:
+  full_sync_cron: "0 */6 * * *"
+  incremental_poll_seconds: 30
+  checkpoint_key: mysql_source
+
+# 向量训练与编码配置
+training:
+  encoder_model_name: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  whitening_dim: 128
+  normalize_vectors: true
+  cosent_enabled: true
+  negative_sampling: hard
+  encoder_output_dir: ./artifacts/models/encoder
+  whitening_path: ./artifacts/models/whitening.pkl
+
+# 规则与默认租户/语言配置
+rules:
+  source_priority:
+    mysql_faq: 100
+    mysql_knowledge: 80
+    manual: 120
+  default_language: zh
+  default_tenant: demo
