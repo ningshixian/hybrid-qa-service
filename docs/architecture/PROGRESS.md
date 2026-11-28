@@ -27,3 +27,9 @@
   - Added `session_factory` injection across all repositories (`RetrievalDocumentRepository`, `BusinessRuleRepository`, `CheckpointRepository`, `QueryAuditRepository`), normalized UTC timestamps on read, and resolved ruff `E712`.
   - Updated `migrations/env.py` to use `settings.resolved_postgres_url`.
   - Verification: `db` & `migrations` pass `ruff` and `mypy`; `pytest tests` -> 13 passed.
+- **Batch 3 (Ingestion Layer Canonicalization)**:
+  - Unified `InMemoryEventBus.consume(topic, group_id=None)` and `KafkaEventBus.consume(topic, group_id=None)` under `EventBus` and added `build_event_bus(settings)`.
+  - Decoupled `MySQLKnowledgeETL` from `db.session` via injectable `Engine`, identifier validation, and UTC timestamp normalization.
+  - Unified `QAJsonConverter` variant expansion (`_expand_variants`), eliminated `datetime.utcnow()`, mapped legacy `base_name` -> `tenant`, and wired `RulesSection` defaults.
+  - Updated `KnowledgeNormalizer` to preserve `occurred_at`, handle `REBUILD`, and avoid duplicate `rule_flags`.
+  - Verification: `ingestion` passes `ruff` and `mypy`; `pytest tests` -> 13 passed in 0.36s.

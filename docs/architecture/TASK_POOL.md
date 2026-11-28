@@ -21,11 +21,11 @@ Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decisio
 - [x] Evaluate `QueryAuditRepository` (retained for audit logging contract; `IndexSnapshotORM` retained for Alembic schema parity without speculative repo bloat)
 
 ## Batch 3: Ingestion Layer Canonicalization
-- [ ] Unify `InMemoryEventBus.consume(topic, group_id=...)` and `KafkaEventBus.consume(topic, group_id=...)` signatures under `EventBus`
-- [ ] Fix `create_event_bus` fallback semantics
-- [ ] Decouple `MySQLKnowledgeETL` from global `db.session.get_mysql_engine` via engine injection & table name validation
-- [ ] Canonicalize `QAJsonConverter` shared builder, map legacy `base_name` -> `tenant` fallback, use `RulesSection` defaults instead of hardcoded `"zh"`/`"default"`/`100`/`80`
-- [ ] Clean `KnowledgeNormalizer` to preserve `occurred_at` and emit clean normalized events/documents
+- [x] Unify `InMemoryEventBus.consume(topic, group_id=...)` and `KafkaEventBus.consume(topic, group_id=...)` signatures under `EventBus`
+- [x] Fix `create_event_bus` fallback semantics and add `build_event_bus(settings)` SSOT
+- [x] Decouple `MySQLKnowledgeETL` from global `db.session.get_mysql_engine` via engine injection & table name validation
+- [x] Canonicalize `QAJsonConverter` shared builder, map legacy `base_name` -> `tenant` fallback, use `RulesSection` defaults instead of hardcoded `"zh"`/`"default"`/`100`/`80`
+- [x] Clean `KnowledgeNormalizer` to preserve `occurred_at` and emit clean normalized events/documents
 
 ## Batch 4: Retrieval Layer Deep Modules & Bug Fixes
 - [ ] Fix `HybridIndexRegistry` triple-store divergence (single shared `InMemoryDocumentStore`), double-encoding in `rebuild()`, portable relative manifest resolution, and atomic manifest writes

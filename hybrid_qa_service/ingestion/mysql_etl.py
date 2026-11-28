@@ -1,36 +1,49 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Engine, create_engine, text
 
 from hybrid_qa_service.core.config import Settings
-from hybrid_qa_service.db.session import get_mysql_engine
+from hybrid_qa_service.core.models import ensure_utc, utc_now
 from hybrid_qa_service.ingestion.events import EventOperation, KnowledgeEvent
+
+_VALID_TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 @dataclass
 class SourceRow:
     id: str
-    payload: dict
+    payload: dict[str, Any]
     source_type: str
     updated_at: datetime
     is_deleted: bool
 
 
 class MySQLKnowledgeETL:
-    def __init__(self, settings: Settings):
+    """Reads full and incremental source knowledge batches from MySQL."""
+
+    def __init__(self, settings: Settings, engine: Engine | None = None) -> None:
         self.settings = settings
-        self.engine = get_mysql_engine()
+        self.source_table = self._validate_table_name(settings.mysql.source_table)
+        self.engine = engine or create_engine(settings.mysql.url, future=True)
+
+    @staticmethod
+    def _validate_table_name(table_name: str) -> str:
+        if not _VALID_TABLE_NAME.fullmatch(table_name):
+            raise ValueError(f"Invalid MySQL source table identifier: {table_name!r}")
+        return table_name
 
     def fetch_full_batches(self) -> Iterator[list[SourceRow]]:
         sql = text(
             f"""
             SELECT id, payload, source_type, updated_at, is_deleted
-            FROM {self.settings.mysql.source_table}
+            FROM {self.source_table}
             ORDER BY updated_at ASC, id ASC
             """
         )
@@ -48,7 +61,7 @@ class MySQLKnowledgeETL:
         sql = text(
             f"""
             SELECT id, payload, source_type, updated_at, is_deleted
-            FROM {self.settings.mysql.source_table}
+            FROM {self.source_table}
             WHERE updated_at > :updated_at
                OR (updated_at = :updated_at AND id > :last_pk)
             ORDER BY updated_at ASC, id ASC
@@ -83,14 +96,15 @@ class MySQLKnowledgeETL:
         return events
 
     @staticmethod
-    def _to_source_row(payload) -> SourceRow:
+    def _to_source_row(payload: Any) -> SourceRow:
         raw_payload = payload["payload"]
         if isinstance(raw_payload, str):
             raw_payload = json.loads(raw_payload)
+        updated_at = ensure_utc(payload["updated_at"]) or utc_now()
         return SourceRow(
-            id=payload["id"],
+            id=str(payload["id"]),
             payload=raw_payload,
-            source_type=payload["source_type"],
-            updated_at=payload["updated_at"],
+            source_type=str(payload["source_type"]),
+            updated_at=updated_at,
             is_deleted=bool(payload["is_deleted"]),
         )
