@@ -18,17 +18,23 @@ class RetrievalDocumentORM(Base):
     content: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
-    updated_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
-    answers: Mapped[list["DocumentAnswerORM"]] = relationship(back_populates="document")
+    answers: Mapped[list["DocumentAnswerORM"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
+    )
 
 
 class DocumentAnswerORM(Base):
     __tablename__ = "document_answers"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    document_id: Mapped[str] = mapped_column(ForeignKey("retrieval_documents.id"), index=True)
+    document_id: Mapped[str] = mapped_column(
+        ForeignKey("retrieval_documents.id", ondelete="CASCADE"),
+        index=True,
+    )
     answer_text: Mapped[str] = mapped_column(Text)
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
 
@@ -43,7 +49,7 @@ class IndexSnapshotORM(Base):
     dense_path: Mapped[str] = mapped_column(String(255))
     sparse_path: Mapped[str] = mapped_column(String(255))
     document_count: Mapped[int] = mapped_column(Integer, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class SyncCheckpointORM(Base):
@@ -52,7 +58,7 @@ class SyncCheckpointORM(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     checkpoint_key: Mapped[str] = mapped_column(String(64), unique=True)
     checkpoint_value: Mapped[str] = mapped_column(String(255))
-    updated_at: Mapped[datetime] = mapped_column(DateTime)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class BusinessRuleORM(Base):
@@ -77,4 +83,4 @@ class QueryAuditLogORM(Base):
     response_json: Mapped[dict] = mapped_column("response", JSON)
     cache_hit: Mapped[bool] = mapped_column(Boolean, default=False)
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
-    created_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

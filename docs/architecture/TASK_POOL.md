@@ -15,10 +15,10 @@ Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decisio
 - [x] Define clean, accurate port protocols/ABCs in `core/interfaces.py` (`EventBus`, `BaseDenseIndex`, `BaseSparseIndex`, `BaseReranker`)
 
 ## Batch 2: Database Layer Decoupling & Transaction Safety
-- [ ] Convert `db/session.py` `session_scope()` into a true `@contextmanager` with `commit()` / `rollback()` / `close()` and injectable engine/session_factory
-- [ ] Fix `RetrievalDocumentORM.answers` cascade (`all, delete-orphan`) + migration alignment so `delete_by_source` cannot fail with FK violation
-- [ ] Inject `session_factory` into all repositories (`db/repositories.py`), normalize UTC datetimes on read, fix `E712`
-- [ ] Evaluate & wire `QueryAuditRepository` (or clean dead models)
+- [x] Convert `db/session.py` `session_scope()` into a true `@contextmanager` with `commit()` / `rollback()` / `close()` and injectable engine/session_factory
+- [x] Fix `RetrievalDocumentORM.answers` cascade (`all, delete-orphan`) + migration alignment so `delete_by_source` cannot fail with FK violation
+- [x] Inject `session_factory` into all repositories (`db/repositories.py`), normalize UTC datetimes on read, fix `E712`
+- [x] Evaluate `QueryAuditRepository` (retained for audit logging contract; `IndexSnapshotORM` retained for Alembic schema parity without speculative repo bloat)
 
 ## Batch 3: Ingestion Layer Canonicalization
 - [ ] Unify `InMemoryEventBus.consume(topic, group_id=...)` and `KafkaEventBus.consume(topic, group_id=...)` signatures under `EventBus`

@@ -6,12 +6,12 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from hybrid_qa_service.core.config import get_settings
-from hybrid_qa_service.db.base import Base
 from hybrid_qa_service.db import models  # noqa: F401
+from hybrid_qa_service.db.base import Base
 
 config = context.config
 settings = get_settings()
-config.set_main_option("sqlalchemy.url", settings.postgres.url)
+config.set_main_option("sqlalchemy.url", settings.resolved_postgres_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

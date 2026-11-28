@@ -21,3 +21,9 @@
   - Added `EventBus` Protocol in `core/interfaces.py`.
   - Cleaned `core/config.py` and `configs/*.yaml`: added `kafka.backend`, `Settings.resolved_postgres_url`, `load_settings()`/`reset_settings_cache()`, fixed single-item list env override parsing (`_LIST_ENV_KEYS`), and removed dead config keys.
   - Verification: `pytest tests` -> 13 passed in 0.38s; `core` passes `ruff` and `mypy`.
+- **Batch 2 (Database Layer Decoupling & Transaction Safety)**:
+  - Converted `db/session.py` `session_scope()` to a transactional `@contextmanager` and added explicit `create_postgres_engine`, `create_mysql_engine`, `create_session_factory`, `reset_db_caches`.
+  - Fixed `RetrievalDocumentORM.answers` cascade (`all, delete-orphan`) and timezone-aware `DateTime(timezone=True)` columns.
+  - Added `session_factory` injection across all repositories (`RetrievalDocumentRepository`, `BusinessRuleRepository`, `CheckpointRepository`, `QueryAuditRepository`), normalized UTC timestamps on read, and resolved ruff `E712`.
+  - Updated `migrations/env.py` to use `settings.resolved_postgres_url`.
+  - Verification: `db` & `migrations` pass `ruff` and `mypy`; `pytest tests` -> 13 passed.
