@@ -7,6 +7,7 @@ services:
     environment:
       APP_ENV: dev
       HYBRID_QA_CONFIG_DIR: /app/configs
+      HYBRID_QA_KAFKA__BACKEND: kafka
     volumes:
       - .:/app
     ports:
@@ -23,6 +24,7 @@ services:
     environment:
       APP_ENV: dev
       HYBRID_QA_CONFIG_DIR: /app/configs
+      HYBRID_QA_KAFKA__BACKEND: kafka
     volumes:
       - .:/app
     depends_on:
@@ -35,6 +37,7 @@ services:
     environment:
       APP_ENV: dev
       HYBRID_QA_CONFIG_DIR: /app/configs
+      HYBRID_QA_KAFKA__BACKEND: kafka
     volumes:
       - .:/app
     depends_on:
@@ -47,6 +50,7 @@ services:
     environment:
       APP_ENV: dev
       HYBRID_QA_CONFIG_DIR: /app/configs
+      HYBRID_QA_KAFKA__BACKEND: kafka
     volumes:
       - .:/app
     depends_on:

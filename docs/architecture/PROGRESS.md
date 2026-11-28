@@ -39,3 +39,9 @@
   - Hardened `filters.py` ordered comparisons against `None` and mixed/unorderable types.
   - Shared canonical `tokenize_text` across `VectorProcessor`, `BM25MicroBatchIndexer`, and `rerankers.py`; wired `LLMRerankerAdapter` and `audit_hook` in `RetrievalService`.
   - Verification: `retrieval` passes `ruff` and `mypy`; `pytest tests` -> 13 passed.
+- **Batch 5 (Composition Root, API & Workers Decoupling)**:
+  - Extracted `hybrid_qa_service/runtime.py` (`ServiceContainer`, `get_container`, `reset_container_cache`) as the composition root; `IndexWorker` now depends on `runtime` instead of `api`.
+  - Wired `QueryAuditRepository` via `RetrievalService.audit_hook` in `ServiceContainer`.
+  - Added typed Pydantic response models (`HealthResponse`, `SearchResponse`, `SimilarityResponse`, `ConvertDocumentsResponse`, `RebuildResponse`, `IndexStatusResponse`) and `Annotated[..., Depends(...)]` across all routes.
+  - Fixed `PathwayWorker` double-conversion bug & raw-event `limit` counting; fixed `IndexWorker` unconnected `InMemoryEventBus`; wired `CronTrigger.from_crontab(settings.etl.full_sync_cron)` in `ETLWorker`.
+  - Verification: `ruff check .` (0 errors), `mypy hybrid_qa_service` (0 errors in 47 files), `pytest tests` -> 13 passed in 0.42s.

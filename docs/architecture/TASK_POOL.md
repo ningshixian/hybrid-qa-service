@@ -35,10 +35,10 @@ Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decisio
 - [x] Prevent in-place mutation of cached payloads in `RetrievalService.search`
 
 ## Batch 5: Composition Root, API & Workers Decoupling
-- [ ] Extract composition root `hybrid_qa_service/runtime.py` (`ServiceContainer`) so `workers` no longer import `api`
-- [ ] Fix `PathwayWorker` double-conversion bug & `limit` counting bug
-- [ ] Parse `settings.etl.full_sync_cron` in `ETLWorker` instead of hardcoding `hour="*/6"`
-- [ ] Add typed Pydantic response schemas in `api/schemas/`, remove dead `BaseResponse`, keep routes thin
+- [x] Extract composition root `hybrid_qa_service/runtime.py` (`ServiceContainer`) so `workers` no longer import `api`
+- [x] Fix `PathwayWorker` double-conversion bug & `limit` counting bug
+- [x] Parse `settings.etl.full_sync_cron` in `ETLWorker` instead of hardcoding `hour="*/6"`
+- [x] Add typed Pydantic response schemas in `api/schemas/`, remove dead `BaseResponse`, keep routes thin and `B008`-clean
 
 ## Batch 6: Enforceable Architecture & Comprehensive Verification
 - [ ] Add AST-based layer boundary & cycle-detection tests (`tests/unit/test_architecture_boundaries.py`)

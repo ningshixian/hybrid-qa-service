@@ -2,7 +2,6 @@ from fastapi.testclient import TestClient
 
 from hybrid_qa_service.main import app
 
-
 client = TestClient(app)
 
 

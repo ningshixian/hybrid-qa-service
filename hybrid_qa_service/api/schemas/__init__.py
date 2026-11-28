@@ -1,4 +1,33 @@
-from hybrid_qa_service.api.schemas.common import BaseResponse
-from hybrid_qa_service.api.schemas.search import ConvertDocumentsRequest, RebuildRequest, SearchRequest, SimilarityRequest
+from hybrid_qa_service.api.schemas.common import (
+    ConvertDocumentsResponse,
+    HealthResponse,
+    IndexStatusData,
+    IndexStatusResponse,
+    RebuildResponse,
+)
+from hybrid_qa_service.api.schemas.search import (
+    ConvertDocumentsRequest,
+    RebuildRequest,
+    SearchRequest,
+    SearchResponse,
+    SearchResultItem,
+    SimilarityHit,
+    SimilarityRequest,
+    SimilarityResponse,
+)
 
-__all__ = ["BaseResponse", "ConvertDocumentsRequest", "RebuildRequest", "SearchRequest", "SimilarityRequest"]
+__all__ = [
+    "ConvertDocumentsRequest",
+    "ConvertDocumentsResponse",
+    "HealthResponse",
+    "IndexStatusData",
+    "IndexStatusResponse",
+    "RebuildRequest",
+    "RebuildResponse",
+    "SearchRequest",
+    "SearchResponse",
+    "SearchResultItem",
+    "SimilarityHit",
+    "SimilarityRequest",
+    "SimilarityResponse",
+]
