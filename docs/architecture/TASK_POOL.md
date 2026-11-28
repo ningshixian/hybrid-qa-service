@@ -41,6 +41,6 @@ Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decisio
 - [x] Add typed Pydantic response schemas in `api/schemas/`, remove dead `BaseResponse`, keep routes thin and `B008`-clean
 
 ## Batch 6: Enforceable Architecture & Comprehensive Verification
-- [ ] Add AST-based layer boundary & cycle-detection tests (`tests/unit/test_architecture_boundaries.py`)
-- [ ] Expand unit & integration test coverage across DB, workers, ingestion, retrieval, filters, fusion, and API
-- [ ] Full verification pass (`pytest`, `ruff`, `mypy`) and final audit
+- [x] Add AST-based layer boundary & cycle-detection tests (`tests/unit/test_architecture_boundaries.py`)
+- [x] Expand unit & integration test coverage across DB, workers, ingestion, retrieval, filters, fusion, and API
+- [x] Full verification pass (`pytest`, `ruff`, `mypy`) and final audit

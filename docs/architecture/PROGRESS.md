@@ -45,3 +45,9 @@
   - Added typed Pydantic response models (`HealthResponse`, `SearchResponse`, `SimilarityResponse`, `ConvertDocumentsResponse`, `RebuildResponse`, `IndexStatusResponse`) and `Annotated[..., Depends(...)]` across all routes.
   - Fixed `PathwayWorker` double-conversion bug & raw-event `limit` counting; fixed `IndexWorker` unconnected `InMemoryEventBus`; wired `CronTrigger.from_crontab(settings.etl.full_sync_cron)` in `ETLWorker`.
   - Verification: `ruff check .` (0 errors), `mypy hybrid_qa_service` (0 errors in 47 files), `pytest tests` -> 13 passed in 0.42s.
+- **Batch 6 (Enforceable Architecture, Schema Locality & Comprehensive Verification)**:
+  - Reorganized `api/schemas/` symmetrically by resource (`common.py`, `documents.py`, `admin.py`, `search.py`).
+  - Added `typecheck` and `check` targets to `Makefile`; removed unused mypy override patterns.
+  - Added AST-based architecture enforcement tests (`test_architecture_boundaries.py`: layer dependency matrix, circular import cycle detection, banned `utcnow()` scan, and multi-env YAML validation).
+  - Added unit and integration tests for config env overrides, DB repository transactions/cascades, worker E2E pipeline, filter safety, zero-score fusion & immutability, and API caching/rebuild.
+  - Verification: `ruff check .` (0 errors), `mypy hybrid_qa_service` (0 errors in 49 source files), `pytest tests -v` -> 25 passed in 0.42s.

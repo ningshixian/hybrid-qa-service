@@ -1,13 +1,12 @@
-from hybrid_qa_service.api.schemas.common import (
-    ConvertDocumentsResponse,
-    HealthResponse,
+from hybrid_qa_service.api.schemas.admin import (
     IndexStatusData,
     IndexStatusResponse,
+    RebuildRequest,
     RebuildResponse,
 )
+from hybrid_qa_service.api.schemas.common import HealthResponse
+from hybrid_qa_service.api.schemas.documents import ConvertDocumentsRequest, ConvertDocumentsResponse
 from hybrid_qa_service.api.schemas.search import (
-    ConvertDocumentsRequest,
-    RebuildRequest,
     SearchRequest,
     SearchResponse,
     SearchResultItem,

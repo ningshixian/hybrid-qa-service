@@ -60,6 +60,8 @@ class HybridIndexRegistry:
 
     def upsert(self, documents: list[Document]) -> str:
         """Incrementally upsert documents across shared store, dense, and sparse indexes."""
+        if not documents:
+            return self.current_version
         self.store.upsert_many(documents)
         self.dense.upsert(documents)
         self.sparse.queue_documents(documents)

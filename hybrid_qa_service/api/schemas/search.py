@@ -51,11 +51,3 @@ class SimilarityHit(BaseModel):
 class SimilarityResponse(BaseModel):
     query: str
     results: list[SimilarityHit]
-
-
-class ConvertDocumentsRequest(BaseModel):
-    items: list[dict[str, Any]]
-
-
-class RebuildRequest(BaseModel):
-    items: list[dict[str, Any]] | None = None

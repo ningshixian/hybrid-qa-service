@@ -1,6 +1,6 @@
 PYTHON ?= python
 
-.PHONY: run-api run-etl run-pathway run-index test lint
+.PHONY: run-api run-etl run-pathway run-index test lint typecheck check
 
 run-api:
 	$(PYTHON) -m uvicorn hybrid_qa_service.main:app --reload --port 8080
@@ -19,3 +19,8 @@ test:
 
 lint:
 	ruff check .
+
+typecheck:
+	mypy hybrid_qa_service
+
+check: lint typecheck test

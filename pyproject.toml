@@ -33,9 +33,7 @@ module = [
     "faiss",
     "rank_bm25",
     "kafka",
-    "kafka.*",
     "apscheduler.*",
     "sentence_transformers",
-    "sentence_transformers.*",
 ]
 ignore_missing_imports = true
