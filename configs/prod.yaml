@@ -1,5 +1,8 @@
 app:
   environment: prod
 
+kafka:
+  backend: kafka
+
 pathway:
   enabled: true

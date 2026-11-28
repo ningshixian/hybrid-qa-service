@@ -9,10 +9,10 @@ Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decisio
 - [x] Isolate `tests/conftest.py` from repo `./artifacts/`
 
 ## Batch 1: Core Domain, Time/Text Normalization & Config SSOT
-- [ ] Create canonical UTC time helpers (`utc_now`, `ensure_utc`) and eliminate `datetime.utcnow()`
-- [ ] Extract canonical text normalization & tokenization (`core/text.py`) used uniformly by query norm, BM25, fallback embeddings, and token-overlap reranker
-- [ ] Make `core/config.py` resolve relative SQLite DB URLs via `settings.root_dir`, decouple event bus selection from `pathway.enabled`, clean unused config keys, and provide `reset_settings_cache()`
-- [ ] Define clean, accurate port protocols/ABCs in `core/interfaces.py` (`EventBus`, `DenseIndex`, `SparseIndex`, `Reranker`)
+- [x] Create canonical UTC time helpers (`utc_now`, `ensure_utc`) and eliminate `datetime.utcnow()` from core models (remaining call sites cleaned in Batch 3)
+- [x] Extract canonical text normalization & tokenization (`core/text.py`)
+- [x] Make `core/config.py` resolve relative SQLite DB URLs via `settings.root_dir`, decouple event bus selection from `pathway.enabled`, clean unused config keys, fix single-item list env parsing, and provide `reset_settings_cache()`
+- [x] Define clean, accurate port protocols/ABCs in `core/interfaces.py` (`EventBus`, `BaseDenseIndex`, `BaseSparseIndex`, `BaseReranker`)
 
 ## Batch 2: Database Layer Decoupling & Transaction Safety
 - [ ] Convert `db/session.py` `session_scope()` into a true `@contextmanager` with `commit()` / `rollback()` / `close()` and injectable engine/session_factory

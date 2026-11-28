@@ -3,10 +3,13 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
+
+_LIST_ENV_KEYS = {"bootstrap_servers", "cors_origins"}
+_SQLITE_PREFIXES = ("sqlite+pysqlite:///", "sqlite:///")
 
 
 def _load_yaml(path: Path) -> dict[str, Any]:
@@ -38,7 +41,7 @@ def _parse_env_overrides(prefix: str = "HYBRID_QA_") -> dict[str, Any]:
         value: Any = raw_value
         if raw_value.lower() in {"true", "false"}:
             value = raw_value.lower() == "true"
-        elif "," in raw_value and path[-1] in {"bootstrap_servers", "cors_origins"}:
+        elif path[-1] in _LIST_ENV_KEYS:
             value = [item.strip() for item in raw_value.split(",") if item.strip()]
         cursor[path[-1]] = value
     return result
@@ -70,6 +73,7 @@ class PostgresSection(BaseModel):
 
 
 class KafkaSection(BaseModel):
+    backend: Literal["auto", "memory", "kafka"] = "auto"
     bootstrap_servers: list[str]
     raw_topic: str
     normalized_topic: str
@@ -83,7 +87,6 @@ class RedisSection(BaseModel):
 
 class PathwaySection(BaseModel):
     enabled: bool = False
-    rules_table: str
 
 
 class RetrievalSection(BaseModel):
@@ -97,8 +100,6 @@ class RetrievalSection(BaseModel):
     final_score_weights: dict[str, float]
     bm25_rebuild_interval_seconds: int = 30
     bm25_rebuild_event_threshold: int = 200
-    dense_index_path: str
-    sparse_index_path: str
 
 
 class RerankSection(BaseModel):
@@ -117,9 +118,6 @@ class TrainingSection(BaseModel):
     encoder_model_name: str
     whitening_dim: int = 128
     normalize_vectors: bool = True
-    cosent_enabled: bool = True
-    negative_sampling: str = "hard"
-    encoder_output_dir: str
     whitening_path: str
 
 
@@ -147,17 +145,41 @@ class Settings(BaseModel):
     def root_dir(self) -> Path:
         return Path(__file__).resolve().parents[2]
 
-    def resolve_path(self, value: str) -> Path:
+    def resolve_path(self, value: str | Path) -> Path:
         path = Path(value)
         if path.is_absolute():
             return path
-        return (self.root_dir / value).resolve()
+        return (self.root_dir / path).resolve()
+
+    def resolve_database_url(self, url: str) -> str:
+        """Resolve relative SQLite paths against root_dir so behavior does not depend on CWD."""
+        for prefix in _SQLITE_PREFIXES:
+            if url.startswith(prefix):
+                raw_path = url[len(prefix) :]
+                if raw_path == ":memory:" or raw_path.startswith("/"):
+                    return url
+                resolved = self.resolve_path(raw_path)
+                return f"{prefix}{resolved}"
+        return url
+
+    @property
+    def resolved_postgres_url(self) -> str:
+        return self.resolve_database_url(self.postgres.url)
+
+
+def load_settings(config_dir: Path | None = None, app_env: str | None = None) -> Settings:
+    default_dir = Path(__file__).resolve().parents[2] / "configs"
+    resolved_dir = config_dir or Path(os.getenv("HYBRID_QA_CONFIG_DIR", default_dir))
+    resolved_env = app_env or os.getenv("APP_ENV", "dev")
+    merged = _deep_merge(_load_yaml(resolved_dir / "base.yaml"), _load_yaml(resolved_dir / f"{resolved_env}.yaml"))
+    merged = _deep_merge(merged, _parse_env_overrides())
+    return Settings.model_validate(merged)
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    config_dir = Path(os.getenv("HYBRID_QA_CONFIG_DIR", Path(__file__).resolve().parents[2] / "configs"))
-    app_env = os.getenv("APP_ENV", "dev")
-    merged = _deep_merge(_load_yaml(config_dir / "base.yaml"), _load_yaml(config_dir / f"{app_env}.yaml"))
-    merged = _deep_merge(merged, _parse_env_overrides())
-    return Settings.model_validate(merged)
+    return load_settings()
+
+
+def reset_settings_cache() -> None:
+    get_settings.cache_clear()

@@ -15,3 +15,9 @@
   - Isolated `tests/conftest.py` using temporary artifacts/DB paths so tests never pollute repo state.
   - Created initial architecture map, state ownership map, ADR-0001, and optimization task pool.
   - Verification: `pytest tests` -> 13 passed in 0.40s.
+- **Batch 1 (Core Domain, Text/Time SSOT, Interfaces & Config)**:
+  - Added `ensure_utc()` and `SearchHit.copy_with()` in `core/models.py`.
+  - Added canonical `normalize_query()` and `tokenize_text()` in `core/text.py`.
+  - Added `EventBus` Protocol in `core/interfaces.py`.
+  - Cleaned `core/config.py` and `configs/*.yaml`: added `kafka.backend`, `Settings.resolved_postgres_url`, `load_settings()`/`reset_settings_cache()`, fixed single-item list env override parsing (`_LIST_ENV_KEYS`), and removed dead config keys.
+  - Verification: `pytest tests` -> 13 passed in 0.38s; `core` passes `ruff` and `mypy`.

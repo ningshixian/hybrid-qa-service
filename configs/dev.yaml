@@ -1,5 +1,8 @@
 app:
   environment: dev
 
+kafka:
+  backend: memory
+
 pathway:
   enabled: false

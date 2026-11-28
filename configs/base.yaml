@@ -26,6 +26,7 @@ postgres:
 
 # Kafka 传递原始事件和规范化事件
 kafka:
+  backend: memory
   bootstrap_servers:
     - localhost:9092
   raw_topic: knowledge_raw_events
@@ -39,7 +40,6 @@ redis:
 # Pathway Worker 开关；本地 demo 默认关闭，使用纯 Python 标准化流程
 pathway:
   enabled: false
-  rules_table: business_rules
 
 # 检索阶段的默认参数
 retrieval:
@@ -57,8 +57,6 @@ retrieval:
     rerank: 0.7
   bm25_rebuild_interval_seconds: 30
   bm25_rebuild_event_threshold: 200
-  dense_index_path: ./artifacts/indexes/current/dense.pkl
-  sparse_index_path: ./artifacts/indexes/current/bm25.pkl
 
 # 重排阶段配置：默认启用 CrossEncoder，LLM reranker 按需开启
 rerank:
@@ -72,14 +70,11 @@ etl:
   incremental_poll_seconds: 30
   checkpoint_key: mysql_source
 
-# 向量训练与编码配置
+# 向量编码与白化配置
 training:
   encoder_model_name: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
   whitening_dim: 128
   normalize_vectors: true
-  cosent_enabled: true
-  negative_sampling: hard
-  encoder_output_dir: ./artifacts/models/encoder
   whitening_path: ./artifacts/models/whitening.pkl
 
 # 规则与默认租户/语言配置

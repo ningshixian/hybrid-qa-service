@@ -1,9 +1,17 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Iterator, Protocol
 
 from hybrid_qa_service.core.models import Document, SearchHit
+
+
+class EventBus(Protocol):
+    """Transport contract for publishing and consuming domain events."""
+
+    def publish(self, topic: str, event: Any) -> None: ...
+
+    def consume(self, topic: str, group_id: str | None = None) -> Iterator[Any]: ...
 
 
 class BaseReranker(ABC):
