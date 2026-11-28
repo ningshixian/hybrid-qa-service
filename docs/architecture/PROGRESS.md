@@ -1,0 +1,17 @@
+# Architecture Governance Progress Log
+
+## Baseline Assessment (2026-11-28)
+- Isolated git worktree created on branch `refactor/arch-governance` from `6900b41`.
+- Baseline tests: 13 passed in 2.49s (with 19 deprecation/library warnings, plus dirtying tracked `artifacts/`).
+- Baseline `ruff check .`: 2 errors (`F401` unused import in `api/dependencies.py`, `E712` in `db/repositories.py`).
+- Baseline `mypy hybrid_qa_service`: 10 errors across 7 files (`kafka`, `sentence_transformers`, `rank_bm25`, `yaml`, `faiss`, `apscheduler` + `None` callables).
+- Dependency resolution check: `requirements.txt` had conflicting `pathway==0.16.1` (`pydantic<2.10`) vs `pydantic==2.10.2`.
+
+## Completed Batches
+- **Batch 0 (Hygiene, Tooling & Test Isolation)**:
+  - Added `.gitignore` and untracked `.DS_Store`, `__pycache__/*.pyc`, and stale runtime `artifacts/`.
+  - Added `pyproject.toml` with canonical `pytest`, `ruff`, and `mypy` configuration.
+  - Removed conflicting/unused `pathway==0.16.1` and `bm25s==0.2.4` from `requirements.txt`.
+  - Isolated `tests/conftest.py` using temporary artifacts/DB paths so tests never pollute repo state.
+  - Created initial architecture map, state ownership map, ADR-0001, and optimization task pool.
+  - Verification: `pytest tests` -> 13 passed in 0.40s.

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# OS & Editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local env & runtime artifacts
+.env
+artifacts/
+
+# Git worktrees
+.worktrees/

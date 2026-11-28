@@ -1,0 +1,46 @@
+# Optimization Task Pool & Entropy Inventory
+
+Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decision
+
+## Batch 0: Hygiene, Build & Test Isolation
+- [x] Add `.gitignore` and remove tracked `.DS_Store`, `__pycache__/*.pyc`, and stale runtime `artifacts/` from git
+- [x] Add `pyproject.toml` (canonical `pytest`, `ruff`, `mypy` configuration)
+- [x] Remove conflicting/dead `pathway==0.16.1` & `bm25s==0.2.4` from `requirements.txt`
+- [x] Isolate `tests/conftest.py` from repo `./artifacts/`
+
+## Batch 1: Core Domain, Time/Text Normalization & Config SSOT
+- [ ] Create canonical UTC time helpers (`utc_now`, `ensure_utc`) and eliminate `datetime.utcnow()`
+- [ ] Extract canonical text normalization & tokenization (`core/text.py`) used uniformly by query norm, BM25, fallback embeddings, and token-overlap reranker
+- [ ] Make `core/config.py` resolve relative SQLite DB URLs via `settings.root_dir`, decouple event bus selection from `pathway.enabled`, clean unused config keys, and provide `reset_settings_cache()`
+- [ ] Define clean, accurate port protocols/ABCs in `core/interfaces.py` (`EventBus`, `DenseIndex`, `SparseIndex`, `Reranker`)
+
+## Batch 2: Database Layer Decoupling & Transaction Safety
+- [ ] Convert `db/session.py` `session_scope()` into a true `@contextmanager` with `commit()` / `rollback()` / `close()` and injectable engine/session_factory
+- [ ] Fix `RetrievalDocumentORM.answers` cascade (`all, delete-orphan`) + migration alignment so `delete_by_source` cannot fail with FK violation
+- [ ] Inject `session_factory` into all repositories (`db/repositories.py`), normalize UTC datetimes on read, fix `E712`
+- [ ] Evaluate & wire `QueryAuditRepository` (or clean dead models)
+
+## Batch 3: Ingestion Layer Canonicalization
+- [ ] Unify `InMemoryEventBus.consume(topic, group_id=...)` and `KafkaEventBus.consume(topic, group_id=...)` signatures under `EventBus`
+- [ ] Fix `create_event_bus` fallback semantics
+- [ ] Decouple `MySQLKnowledgeETL` from global `db.session.get_mysql_engine` via engine injection & table name validation
+- [ ] Canonicalize `QAJsonConverter` shared builder, map legacy `base_name` -> `tenant` fallback, use `RulesSection` defaults instead of hardcoded `"zh"`/`"default"`/`100`/`80`
+- [ ] Clean `KnowledgeNormalizer` to preserve `occurred_at` and emit clean normalized events/documents
+
+## Batch 4: Retrieval Layer Deep Modules & Bug Fixes
+- [ ] Fix `HybridIndexRegistry` triple-store divergence (single shared `InMemoryDocumentStore`), double-encoding in `rebuild()`, portable relative manifest resolution, and atomic manifest writes
+- [ ] Fix `fuse_hits` zero-score falsy bug (`0.0 or ...`) and remove in-place mutation of `SearchHit` inputs across `fusion.py` and `filters.py`
+- [ ] Fix `filters.py` type-mismatch comparison crash (`None`/date vs str)
+- [ ] Wire `LLMRerankerAdapter` cleanly in `RetrievalService` when `enable_llm=True` and deduplicate reranker fallback logic
+- [ ] Prevent in-place mutation of cached payloads in `RetrievalService.search`
+
+## Batch 5: Composition Root, API & Workers Decoupling
+- [ ] Extract composition root `hybrid_qa_service/runtime.py` (`ServiceContainer`) so `workers` no longer import `api`
+- [ ] Fix `PathwayWorker` double-conversion bug & `limit` counting bug
+- [ ] Parse `settings.etl.full_sync_cron` in `ETLWorker` instead of hardcoding `hour="*/6"`
+- [ ] Add typed Pydantic response schemas in `api/schemas/`, remove dead `BaseResponse`, keep routes thin
+
+## Batch 6: Enforceable Architecture & Comprehensive Verification
+- [ ] Add AST-based layer boundary & cycle-detection tests (`tests/unit/test_architecture_boundaries.py`)
+- [ ] Expand unit & integration test coverage across DB, workers, ingestion, retrieval, filters, fusion, and API
+- [ ] Full verification pass (`pytest`, `ruff`, `mypy`) and final audit
