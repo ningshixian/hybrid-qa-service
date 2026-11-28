@@ -27,11 +27,11 @@ class LocalLRUCache:
 
 
 class QueryCache:
-    def __init__(self, redis_url: str | None = None, ttl_seconds: int = 300):
+    def __init__(self, redis_url: str | None = None, ttl_seconds: int = 300) -> None:
         self.redis_url = redis_url
         self.ttl_seconds = ttl_seconds
         self.local_cache = LocalLRUCache()
-        self._redis_client = None
+        self._redis_client: Any = None
 
     def key_for(
         self,
@@ -47,7 +47,7 @@ class QueryCache:
     def get(self, key: str, index_version: str) -> dict[str, Any] | None:
         cached = self.local_cache.get(key)
         if cached and cached.get("index_version") == index_version:
-            return cached
+            return dict(cached)
         client = self._redis()
         if client is None:
             return None
@@ -58,15 +58,16 @@ class QueryCache:
         if payload.get("index_version") != index_version:
             return None
         self.local_cache.set(key, payload)
-        return payload
+        return dict(payload)
 
     def set(self, key: str, payload: dict[str, Any]) -> None:
-        self.local_cache.set(key, payload)
+        stored = dict(payload)
+        self.local_cache.set(key, stored)
         client = self._redis()
         if client is not None:
-            client.setex(key, self.ttl_seconds, json.dumps(payload, ensure_ascii=False))
+            client.setex(key, self.ttl_seconds, json.dumps(stored, ensure_ascii=False))
 
-    def _redis(self):
+    def _redis(self) -> Any:
         if self.redis_url is None:
             return None
         if self._redis_client is not None:
@@ -76,8 +77,9 @@ class QueryCache:
         except Exception:
             return None
         try:
-            self._redis_client = redis.from_url(self.redis_url, decode_responses=True)
-            self._redis_client.ping()
+            client = redis.from_url(self.redis_url, decode_responses=True)
+            client.ping()
+            self._redis_client = client
         except Exception:
             self._redis_client = None
         return self._redis_client

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pickle
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -12,21 +13,24 @@ from hybrid_qa_service.retrieval.vector_processor import VectorProcessor
 
 
 class DenseFaissIndex(BaseDenseIndex):
-    def __init__(self, vector_processor: VectorProcessor, store: InMemoryDocumentStore):
+    def __init__(self, vector_processor: VectorProcessor, store: InMemoryDocumentStore) -> None:
         self.vector_processor = vector_processor
         self.store = store
         self._ids: list[str] = []
         self._embeddings: np.ndarray = np.zeros((0, 0), dtype=np.float32)
-        self._faiss_index = None
+        self._faiss_index: Any = None
 
-    def rebuild(self, documents: list[Document]) -> None:
-        self.store = InMemoryDocumentStore(documents)
+    def rebuild(self, documents: list[Document], embeddings: np.ndarray | None = None) -> None:
+        self.store.replace_all(documents)
         self._ids = [document.id for document in documents]
         if not documents:
             self._embeddings = np.zeros((0, 0), dtype=np.float32)
             self._faiss_index = None
             return
-        self._embeddings = self.vector_processor.encode_documents([document.content for document in documents])
+        if embeddings is not None:
+            self._embeddings = embeddings.astype(np.float32)
+        else:
+            self._embeddings = self.vector_processor.encode_documents([document.content for document in documents])
         self._build_index()
 
     def upsert(self, documents: list[Document]) -> None:
@@ -38,12 +42,12 @@ class DenseFaissIndex(BaseDenseIndex):
         self.rebuild(self.store.all())
 
     def search(self, query: str, top_k: int) -> list[SearchHit]:
-        if not self._ids:
+        if not self._ids or top_k <= 0:
             return []
         query_vector = self.vector_processor.encode_query(query)
         scores, indices = self._search_vectors(query_vector, top_k)
         hits: list[SearchHit] = []
-        for idx, score in zip(indices, scores):
+        for idx, score in zip(indices, scores, strict=True):
             if idx < 0 or idx >= len(self._ids):
                 continue
             document = self.store.get(self._ids[idx])
@@ -61,9 +65,9 @@ class DenseFaissIndex(BaseDenseIndex):
 
     def persist(self, path: str | Path) -> None:
         payload = {"ids": self._ids, "embeddings": self._embeddings}
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("wb") as handle:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("wb") as handle:
             pickle.dump(payload, handle)
 
     def load(self, path: str | Path) -> None:
@@ -71,7 +75,10 @@ class DenseFaissIndex(BaseDenseIndex):
             payload = pickle.load(handle)
         self._ids = payload["ids"]
         self._embeddings = payload["embeddings"]
-        self._build_index()
+        if len(self._ids) > 0 and self._embeddings.size > 0:
+            self._build_index()
+        else:
+            self._faiss_index = None
 
     def _build_index(self) -> None:
         try:
@@ -86,7 +93,7 @@ class DenseFaissIndex(BaseDenseIndex):
         index.add_with_ids(self._embeddings, ids)
         self._faiss_index = index
 
-    def _search_vectors(self, query_vector: np.ndarray, top_k: int):
+    def _search_vectors(self, query_vector: np.ndarray, top_k: int) -> tuple[list[float], list[int]]:
         if self._embeddings.size == 0:
             return [], []
         if self._faiss_index is not None:

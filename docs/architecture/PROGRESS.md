@@ -33,3 +33,9 @@
   - Unified `QAJsonConverter` variant expansion (`_expand_variants`), eliminated `datetime.utcnow()`, mapped legacy `base_name` -> `tenant`, and wired `RulesSection` defaults.
   - Updated `KnowledgeNormalizer` to preserve `occurred_at`, handle `REBUILD`, and avoid duplicate `rule_flags`.
   - Verification: `ingestion` passes `ruff` and `mypy`; `pytest tests` -> 13 passed in 0.36s.
+- **Batch 4 (Retrieval Layer Deep Modules & Bug Fixes)**:
+  - Unified `HybridIndexRegistry` around a single shared `InMemoryDocumentStore`, removed double-encoding on `rebuild()`, resolved snapshots relative to manifest dir with atomic `os.replace`, and persisted portable manifest paths.
+  - Fixed `fuse_hits` zero-score falsy bug (`0.0 or ...`), removed in-place `SearchHit` mutation across `fusion.py`, `filters.py`, and `rerankers.py`.
+  - Hardened `filters.py` ordered comparisons against `None` and mixed/unorderable types.
+  - Shared canonical `tokenize_text` across `VectorProcessor`, `BM25MicroBatchIndexer`, and `rerankers.py`; wired `LLMRerankerAdapter` and `audit_hook` in `RetrievalService`.
+  - Verification: `retrieval` passes `ruff` and `mypy`; `pytest tests` -> 13 passed.

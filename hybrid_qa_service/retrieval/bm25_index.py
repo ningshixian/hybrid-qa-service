@@ -3,14 +3,12 @@ from __future__ import annotations
 import pickle
 import time
 from pathlib import Path
+from typing import Any
 
 from hybrid_qa_service.core.interfaces import BaseSparseIndex
 from hybrid_qa_service.core.models import Document, SearchHit
+from hybrid_qa_service.core.text import tokenize_text
 from hybrid_qa_service.retrieval.store import InMemoryDocumentStore
-
-
-def _tokenize(text: str) -> list[str]:
-    return [token for token in text.lower().replace("?", " ").replace("，", " ").split() if token]
 
 
 class BM25MicroBatchIndexer(BaseSparseIndex):
@@ -19,7 +17,7 @@ class BM25MicroBatchIndexer(BaseSparseIndex):
         store: InMemoryDocumentStore,
         rebuild_interval_seconds: int,
         rebuild_event_threshold: int,
-    ):
+    ) -> None:
         self.store = store
         self.rebuild_interval_seconds = rebuild_interval_seconds
         self.rebuild_event_threshold = rebuild_event_threshold
@@ -28,21 +26,16 @@ class BM25MicroBatchIndexer(BaseSparseIndex):
         self.last_rebuild_at = time.monotonic()
         self._doc_ids: list[str] = []
         self._tokenized_docs: list[list[str]] = []
-        self._bm25 = None
+        self._bm25: Any = None
 
     def rebuild(self, documents: list[Document]) -> None:
-        self.store = InMemoryDocumentStore(documents)
+        self.store.replace_all(documents)
         self._doc_ids = [document.id for document in documents]
-        self._tokenized_docs = [_tokenize(document.content) for document in documents]
+        self._tokenized_docs = [tokenize_text(document.content) for document in documents]
         self.pending_upserts = {}
         self.pending_deletes = set()
         self.last_rebuild_at = time.monotonic()
-        try:
-            from rank_bm25 import BM25Okapi
-        except Exception:
-            self._bm25 = None
-            return
-        self._bm25 = BM25Okapi(self._tokenized_docs)
+        self._init_bm25()
 
     def queue_documents(self, documents: list[Document]) -> None:
         for document in documents:
@@ -70,9 +63,9 @@ class BM25MicroBatchIndexer(BaseSparseIndex):
     def search(self, query: str, top_k: int) -> list[SearchHit]:
         if self.should_rebuild():
             self.apply_pending()
-        if not self._doc_ids:
+        if not self._doc_ids or top_k <= 0:
             return []
-        query_tokens = _tokenize(query)
+        query_tokens = tokenize_text(query)
         if self._bm25 is not None:
             scores = self._bm25.get_scores(query_tokens)
         else:
@@ -102,9 +95,9 @@ class BM25MicroBatchIndexer(BaseSparseIndex):
 
     def persist(self, path: str | Path) -> None:
         payload = {"doc_ids": self._doc_ids, "tokenized_docs": self._tokenized_docs}
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("wb") as handle:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("wb") as handle:
             pickle.dump(payload, handle)
 
     def load(self, path: str | Path) -> None:
@@ -112,6 +105,12 @@ class BM25MicroBatchIndexer(BaseSparseIndex):
             payload = pickle.load(handle)
         self._doc_ids = payload["doc_ids"]
         self._tokenized_docs = payload["tokenized_docs"]
+        self._init_bm25()
+
+    def _init_bm25(self) -> None:
+        if not self._tokenized_docs:
+            self._bm25 = None
+            return
         try:
             from rank_bm25 import BM25Okapi
         except Exception:

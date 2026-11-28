@@ -3,11 +3,16 @@ from __future__ import annotations
 import hashlib
 import pickle
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
+from hybrid_qa_service.core.text import tokenize_text
+
 
 class VectorProcessor:
+    """Encodes text into normalized dense vectors with optional PCA whitening."""
+
     def __init__(
         self,
         model_name: str,
@@ -17,17 +22,41 @@ class VectorProcessor:
         self.model_name = model_name
         self.whitening_dim = whitening_dim
         self.normalize_vectors = normalize_vectors
-        self._model = None
+        self._model: Any = None
         self.kernel: np.ndarray | None = None
         self.bias: np.ndarray | None = None
 
-    def encode_documents(self, texts: list[str]) -> np.ndarray:
-        vectors = self._encode(texts)
+    def encode_raw(self, texts: list[str]) -> np.ndarray:
+        """Encode texts into raw dense vectors prior to whitening or normalization."""
+        if not texts:
+            return np.zeros((0, 0), dtype=np.float32)
+        model_path = Path(self.model_name)
+        if not model_path.exists():
+            return np.vstack([self._fallback_embedding(text) for text in texts])
+        try:
+            from sentence_transformers import SentenceTransformer
+
+            if self._model is None:
+                self._model = SentenceTransformer(self.model_name)
+            model = self._model
+            vectors = model.encode(texts, show_progress_bar=False)
+            return np.asarray(vectors, dtype=np.float32)
+        except Exception:
+            return np.vstack([self._fallback_embedding(text) for text in texts])
+
+    def transform_and_normalize(self, raw_vectors: np.ndarray) -> np.ndarray:
+        """Apply fitted whitening and L2 normalization to raw embeddings."""
+        if raw_vectors.size == 0:
+            return np.zeros((0, 0), dtype=np.float32)
+        vectors = raw_vectors
         if self.kernel is not None and self.bias is not None:
             vectors = self.transform_whitening(vectors)
         if self.normalize_vectors:
             vectors = self.normalize(vectors)
         return vectors.astype(np.float32)
+
+    def encode_documents(self, texts: list[str]) -> np.ndarray:
+        return self.transform_and_normalize(self.encode_raw(texts))
 
     def encode_query(self, text: str) -> np.ndarray:
         return self.encode_documents([text])[0]
@@ -40,7 +69,7 @@ class VectorProcessor:
         original_dim = vectors.shape[1]
         components = min(self.whitening_dim, original_dim)
         mu = vectors.mean(axis=0, keepdims=True)
-        cov = np.cov(vectors.T)
+        cov = np.atleast_2d(np.cov(vectors.T))
         u, s, _ = np.linalg.svd(cov)
         kernel = np.dot(u, np.diag(1 / np.sqrt(s + 1e-12)))
         self.kernel = kernel[:, :components]
@@ -61,7 +90,9 @@ class VectorProcessor:
 
     def save_whitening(self, path: str | Path) -> None:
         payload = {"kernel": self.kernel, "bias": self.bias}
-        with Path(path).open("wb") as handle:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("wb") as handle:
             pickle.dump(payload, handle)
 
     def load_whitening(self, path: str | Path) -> None:
@@ -70,25 +101,12 @@ class VectorProcessor:
         self.kernel = payload["kernel"]
         self.bias = payload["bias"]
 
-    def _encode(self, texts: list[str]) -> np.ndarray:
-        model_path = Path(self.model_name)
-        if not model_path.exists():
-            return np.vstack([self._fallback_embedding(text) for text in texts])
-        try:
-            from sentence_transformers import SentenceTransformer
-            if self._model is None:
-                self._model = SentenceTransformer(self.model_name)
-            vectors = self._model.encode(texts, show_progress_bar=False)
-            return np.asarray(vectors, dtype=np.float32)
-        except Exception:
-            return np.vstack([self._fallback_embedding(text) for text in texts])
-
     @staticmethod
     def _fallback_embedding(text: str, dim: int = 384) -> np.ndarray:
         vector = np.zeros(dim, dtype=np.float32)
         if not text:
             return vector
-        for token in text.split():
+        for token in tokenize_text(text):
             digest = hashlib.sha256(token.encode("utf-8")).digest()
             for idx, byte in enumerate(digest[:16]):
                 vector[(byte + idx) % dim] += 1.0

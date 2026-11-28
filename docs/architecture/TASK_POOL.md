@@ -28,11 +28,11 @@ Status legend: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` needs decisio
 - [x] Clean `KnowledgeNormalizer` to preserve `occurred_at` and emit clean normalized events/documents
 
 ## Batch 4: Retrieval Layer Deep Modules & Bug Fixes
-- [ ] Fix `HybridIndexRegistry` triple-store divergence (single shared `InMemoryDocumentStore`), double-encoding in `rebuild()`, portable relative manifest resolution, and atomic manifest writes
-- [ ] Fix `fuse_hits` zero-score falsy bug (`0.0 or ...`) and remove in-place mutation of `SearchHit` inputs across `fusion.py` and `filters.py`
-- [ ] Fix `filters.py` type-mismatch comparison crash (`None`/date vs str)
-- [ ] Wire `LLMRerankerAdapter` cleanly in `RetrievalService` when `enable_llm=True` and deduplicate reranker fallback logic
-- [ ] Prevent in-place mutation of cached payloads in `RetrievalService.search`
+- [x] Fix `HybridIndexRegistry` triple-store divergence (single shared `InMemoryDocumentStore`), double-encoding in `rebuild()`, portable relative manifest resolution, and atomic manifest writes
+- [x] Fix `fuse_hits` zero-score falsy bug (`0.0 or ...`) and remove in-place mutation of `SearchHit` inputs across `fusion.py` and `filters.py`
+- [x] Fix `filters.py` type-mismatch comparison crash (`None`/date vs str)
+- [x] Wire `LLMRerankerAdapter` cleanly in `RetrievalService` when `enable_llm=True` and deduplicate reranker fallback logic
+- [x] Prevent in-place mutation of cached payloads in `RetrievalService.search`
 
 ## Batch 5: Composition Root, API & Workers Decoupling
 - [ ] Extract composition root `hybrid_qa_service/runtime.py` (`ServiceContainer`) so `workers` no longer import `api`
