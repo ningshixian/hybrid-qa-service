@@ -18,7 +18,7 @@ def pytest_configure(config) -> None:
     )
     os.environ.setdefault(
         "HYBRID_QA_TRAINING__WHITENING_PATH",
-        str(_TEST_ARTIFACTS_DIR / "models" / "whitening.pkl"),
+        str(_TEST_ARTIFACTS_DIR / "models" / "whitening.npz"),
     )
     os.environ.setdefault(
         "HYBRID_QA_POSTGRES__URL",

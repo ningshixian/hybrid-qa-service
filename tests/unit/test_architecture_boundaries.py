@@ -99,8 +99,9 @@ def test_no_circular_module_imports() -> None:
     assert not cycles, f"Circular imports detected: {cycles}"
 
 
-def test_no_deprecated_utcnow_calls() -> None:
+def test_no_unsafe_pickle_or_deprecated_utcnow() -> None:
     offenders: list[str] = []
+    pickle_offenders: list[str] = []
     for search_root in (PACKAGE_ROOT, ROOT / "tests"):
         for file_path in sorted(search_root.rglob("*.py")):
             if file_path.name == "test_architecture_boundaries.py":
@@ -108,7 +109,21 @@ def test_no_deprecated_utcnow_calls() -> None:
             source = file_path.read_text(encoding="utf-8")
             if "datetime.utcnow" in source or ".utcnow(" in source:
                 offenders.append(str(file_path.relative_to(ROOT)))
+            if search_root == PACKAGE_ROOT:
+                tree = ast.parse(source, filename=str(file_path))
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import) and any(alias.name == "pickle" for alias in node.names):
+                        pickle_offenders.append(str(file_path.relative_to(ROOT)))
+                    elif isinstance(node, ast.ImportFrom) and node.module == "pickle":
+                        pickle_offenders.append(str(file_path.relative_to(ROOT)))
     assert not offenders, f"Deprecated utcnow usage found in: {offenders}"
+    assert not pickle_offenders, f"Unsafe pickle import found in: {pickle_offenders}"
+
+
+def test_kafka_client_imports_cleanly_on_current_python() -> None:
+    from kafka import KafkaConsumer, KafkaProducer
+
+    assert KafkaConsumer is not None and KafkaProducer is not None
 
 
 def test_all_environment_configs_validate_cleanly() -> None:

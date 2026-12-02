@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections import OrderedDict
 from typing import Any
 
@@ -27,11 +28,20 @@ class LocalLRUCache:
 
 
 class QueryCache:
-    def __init__(self, redis_url: str | None = None, ttl_seconds: int = 300) -> None:
+    """Two-tier query cache (local LRU + optional Redis) with reconnect cooldown."""
+
+    def __init__(
+        self,
+        redis_url: str | None = None,
+        ttl_seconds: int = 300,
+        retry_interval_seconds: float = 30.0,
+    ) -> None:
         self.redis_url = redis_url
         self.ttl_seconds = ttl_seconds
+        self.retry_interval_seconds = retry_interval_seconds
         self.local_cache = LocalLRUCache()
         self._redis_client: Any = None
+        self._last_failure_at: float | None = None
 
     def key_for(
         self,
@@ -51,7 +61,11 @@ class QueryCache:
         client = self._redis()
         if client is None:
             return None
-        raw = client.get(key)
+        try:
+            raw = client.get(key)
+        except Exception:
+            self._invalidate_redis()
+            return None
         if not raw:
             return None
         payload = json.loads(raw)
@@ -65,13 +79,31 @@ class QueryCache:
         self.local_cache.set(key, stored)
         client = self._redis()
         if client is not None:
-            client.setex(key, self.ttl_seconds, json.dumps(stored, ensure_ascii=False))
+            try:
+                client.setex(key, self.ttl_seconds, json.dumps(stored, ensure_ascii=False))
+            except Exception:
+                self._invalidate_redis()
+
+    def close(self) -> None:
+        if self._redis_client is not None:
+            try:
+                self._redis_client.close()
+            except Exception:
+                pass
+            self._redis_client = None
+
+    def _invalidate_redis(self) -> None:
+        self._redis_client = None
+        self._last_failure_at = time.monotonic()
 
     def _redis(self) -> Any:
         if self.redis_url is None:
             return None
         if self._redis_client is not None:
             return self._redis_client
+        if self._last_failure_at is not None:
+            if (time.monotonic() - self._last_failure_at) < self.retry_interval_seconds:
+                return None
         try:
             import redis
         except Exception:
@@ -80,6 +112,7 @@ class QueryCache:
             client = redis.from_url(self.redis_url, decode_responses=True)
             client.ping()
             self._redis_client = client
+            self._last_failure_at = None
         except Exception:
-            self._redis_client = None
+            self._invalidate_redis()
         return self._redis_client

@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import pickle
 from pathlib import Path
 from typing import Any
 
@@ -72,8 +71,8 @@ class VectorProcessor:
         cov = np.atleast_2d(np.cov(vectors.T))
         u, s, _ = np.linalg.svd(cov)
         kernel = np.dot(u, np.diag(1 / np.sqrt(s + 1e-12)))
-        self.kernel = kernel[:, :components]
-        self.bias = -mu
+        self.kernel = kernel[:, :components].astype(np.float32)
+        self.bias = (-mu).astype(np.float32)
 
     def transform_whitening(self, vectors: np.ndarray) -> np.ndarray:
         if self.kernel is None or self.bias is None:
@@ -89,17 +88,29 @@ class VectorProcessor:
         return vectors / norms
 
     def save_whitening(self, path: str | Path) -> None:
-        payload = {"kernel": self.kernel, "bias": self.bias}
+        """Persist whitening parameters using pickle-free NPZ format."""
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
+        kernel = (
+            self.kernel.astype(np.float32)
+            if self.kernel is not None
+            else np.zeros((0, 0), dtype=np.float32)
+        )
+        bias = self.bias.astype(np.float32) if self.bias is not None else np.zeros((0, 0), dtype=np.float32)
         with target.open("wb") as handle:
-            pickle.dump(payload, handle)
+            np.savez(handle, kernel=kernel, bias=bias)
 
     def load_whitening(self, path: str | Path) -> None:
-        with Path(path).open("rb") as handle:
-            payload = pickle.load(handle)
-        self.kernel = payload["kernel"]
-        self.bias = payload["bias"]
+        """Load whitening parameters from pickle-free NPZ format."""
+        with np.load(Path(path), allow_pickle=False) as payload:
+            kernel = payload["kernel"]
+            bias = payload["bias"]
+        if kernel.size == 0 or bias.size == 0:
+            self.kernel = None
+            self.bias = None
+        else:
+            self.kernel = kernel
+            self.bias = bias
 
     @staticmethod
     def _fallback_embedding(text: str, dim: int = 384) -> np.ndarray:

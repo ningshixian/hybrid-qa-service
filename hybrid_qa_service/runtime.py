@@ -73,6 +73,11 @@ class ServiceContainer:
         self.settings.resolve_path(self.settings.app.index_manifest_path).parent.mkdir(parents=True, exist_ok=True)
         self.settings.resolve_path(self.settings.training.whitening_path).parent.mkdir(parents=True, exist_ok=True)
 
+    def close(self) -> None:
+        """Release external connections and database engine pools on shutdown."""
+        self.cache.close()
+        self.engine.dispose()
+
 
 @lru_cache(maxsize=1)
 def get_container() -> ServiceContainer:

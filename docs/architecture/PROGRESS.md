@@ -51,3 +51,12 @@
   - Added AST-based architecture enforcement tests (`test_architecture_boundaries.py`: layer dependency matrix, circular import cycle detection, banned `utcnow()` scan, and multi-env YAML validation).
   - Added unit and integration tests for config env overrides, DB repository transactions/cascades, worker E2E pipeline, filter safety, zero-score fusion & immutability, and API caching/rebuild.
   - Verification: `ruff check .` (0 errors), `mypy hybrid_qa_service` (0 errors in 49 source files), `pytest tests -v` -> 25 passed in 0.42s.
+- **Batch 7 (Modern Dependencies, CJK Tokenization, SQLite Bind & Compose Spec)**:
+  - Upgraded `kafka-python` (`2.0.2` -> `>=3.0.0,<4`) to fix Python 3.12+ `kafka.vendor.six.moves` crash and replaced `rank-bm25` with `bm25s>=0.3.0,<1`.
+  - Upgraded `core/text.py` `tokenize_text` to bilingual CJK unigram+bigram + ASCII alphanumeric tokenization.
+  - Bound `updated_at` with `DateTime(timezone=True)` in `mysql_etl.py` eliminating Python 3.12 `sqlite3` deprecation warnings, and removed obsolete `version:` from `docker-compose.yml`.
+- **Batch 8 & 9 (RRF Fusion, Pickle-Free Persistence, Resilient Cache & FastAPI Lifespan)**:
+  - Upgraded `retrieval/fusion.py` to default **Weighted RRF** (`rrf_k=60`) with `relative_score` (Min-Max) option and normalized `apply_rerank_scores`.
+  - Eliminated all `pickle` usage across `VectorProcessor` (`.npz` with `allow_pickle=False`), `DenseFaissIndex` (`ids.json` + `embeddings.npz` + `index.faiss`), and `BM25MicroBatchIndexer` (`bm25s` native `.npy`/`.json` + `meta.json`), with SHA-256 snapshot verification in `manifest.json`.
+  - Added Redis reconnect cooldown & `close()` to `QueryCache`, `ServiceContainer.close()`, and FastAPI `lifespan` in `api/app.py`.
+  - Added AST guard against `import pickle`, `kafka-python` import test, RRF/relative-score/CJK/pickle-free persistence tests (ADR-0002).

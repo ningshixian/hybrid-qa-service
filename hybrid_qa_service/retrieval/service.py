@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -15,14 +17,25 @@ from hybrid_qa_service.retrieval.bm25_index import BM25MicroBatchIndexer
 from hybrid_qa_service.retrieval.cache import QueryCache
 from hybrid_qa_service.retrieval.dense_index import DenseFaissIndex
 from hybrid_qa_service.retrieval.filters import pre_filter, priority_rule_filter, validity_filter
-from hybrid_qa_service.retrieval.fusion import apply_rerank_scores, fuse_hits, similarity_payload
+from hybrid_qa_service.retrieval.fusion import (
+    FusionStrategy,
+    apply_rerank_scores,
+    fuse_hits,
+    similarity_payload,
+)
 from hybrid_qa_service.retrieval.rerankers import CrossEncoderReranker, LLMRerankerAdapter
 from hybrid_qa_service.retrieval.store import InMemoryDocumentStore
 from hybrid_qa_service.retrieval.vector_processor import VectorProcessor
 
+logger = logging.getLogger(__name__)
+
+
+def _sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
 
 class HybridIndexRegistry:
-    """Manages active dense/sparse indexes and atomic versioned snapshots."""
+    """Manages active dense/sparse indexes and checksum-verified atomic snapshots."""
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
@@ -100,12 +113,24 @@ class HybridIndexRegistry:
             return self.indexes_dir / str(payload["version"])
         return (self.indexes_dir / candidate).resolve()
 
+    @staticmethod
+    def _verify_checksums(version_dir: Path, checksums: dict[str, str]) -> bool:
+        for rel_path, expected_digest in checksums.items():
+            target = (version_dir / rel_path).resolve()
+            if not target.exists() or _sha256_file(target) != expected_digest:
+                logger.warning("Snapshot integrity check failed for %s", target)
+                return False
+        return True
+
     def load_latest(self) -> None:
         """Restore the latest persisted index snapshot from the manifest."""
         if not self.manifest_path.exists():
             return
         payload = json.loads(self.manifest_path.read_text(encoding="utf-8"))
         version_dir = self._resolve_snapshot_dir(payload)
+        checksums = payload.get("checksums")
+        if isinstance(checksums, dict) and not self._verify_checksums(version_dir, checksums):
+            return
         docs_store = InMemoryDocumentStore.load(version_dir / "documents.json")
         if docs_store.size() == 0:
             return
@@ -113,30 +138,37 @@ class HybridIndexRegistry:
         whitening_path = self.settings.resolve_path(self.settings.training.whitening_path)
         if whitening_path.exists():
             self.vector_processor.load_whitening(whitening_path)
-        dense_path = version_dir / "dense.pkl"
-        if dense_path.exists():
-            self.dense.load(dense_path)
+        dense_dir = version_dir / "dense"
+        if (dense_dir / "embeddings.npz").exists():
+            self.dense.load(dense_dir)
         else:
             self.dense.rebuild(self.store.all())
-        bm25_path = version_dir / "bm25.pkl"
-        if bm25_path.exists():
-            self.sparse.load(bm25_path)
+        bm25_dir = version_dir / "bm25"
+        if (bm25_dir / "meta.json").exists():
+            self.sparse.load(bm25_dir)
         else:
             self.sparse.rebuild(self.store.all())
         self.current_version = str(payload["version"])
 
     def _snapshot(self) -> str:
-        """Persist current indexes into a versioned directory and atomically update manifest."""
+        """Persist current indexes in pickle-free formats and atomically update manifest."""
         version = uuid4().hex
         version_dir = self.indexes_dir / version
         version_dir.mkdir(parents=True, exist_ok=True)
-        self.store.save(version_dir / "documents.json")
-        self.dense.persist(version_dir / "dense.pkl")
-        self.sparse.persist(version_dir / "bm25.pkl")
+        docs_path = version_dir / "documents.json"
+        self.store.save(docs_path)
+        dense_files = self.dense.persist(version_dir / "dense")
+        sparse_files = self.sparse.persist(version_dir / "bm25")
+
+        checksums = {
+            str(file_path.relative_to(version_dir)): _sha256_file(file_path)
+            for file_path in [docs_path, *dense_files, *sparse_files]
+        }
         manifest = {
             "version": version,
             "version_dir": version,
             "document_count": self.store.size(),
+            "checksums": checksums,
         }
         self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path = self.manifest_path.with_suffix(".json.tmp")
@@ -207,12 +239,15 @@ class RetrievalService:
         elif mode == SearchMode.BM25:
             hits = bm25_hits
         else:
+            strategy: FusionStrategy = self.settings.retrieval.fusion_strategy
             hits = fuse_hits(
                 dense_hits,
                 bm25_hits,
                 dense_weight=self.settings.retrieval.fusion_weights["dense"],
                 bm25_weight=self.settings.retrieval.fusion_weights["bm25"],
                 limit=self.settings.retrieval.fused_candidates,
+                strategy=strategy,
+                rrf_k=self.settings.retrieval.rrf_k,
             )
 
         hits = pre_filter(hits, filters)

@@ -96,6 +96,8 @@ class RetrievalSection(BaseModel):
     bm25_candidates: int = 50
     fused_candidates: int = 40
     rerank_candidates: int = 20
+    fusion_strategy: Literal["rrf", "relative_score", "weighted_sum"] = "rrf"
+    rrf_k: int = 60
     fusion_weights: dict[str, float]
     final_score_weights: dict[str, float]
     bm25_rebuild_interval_seconds: int = 30

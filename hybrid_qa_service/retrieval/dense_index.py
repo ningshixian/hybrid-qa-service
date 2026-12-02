@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import pickle
+import json
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +13,8 @@ from hybrid_qa_service.retrieval.vector_processor import VectorProcessor
 
 
 class DenseFaissIndex(BaseDenseIndex):
+    """Dense vector index backed by FAISS with pickle-free native serialization."""
+
     def __init__(self, vector_processor: VectorProcessor, store: InMemoryDocumentStore) -> None:
         self.vector_processor = vector_processor
         self.store = store
@@ -63,18 +65,52 @@ class DenseFaissIndex(BaseDenseIndex):
             )
         return hits
 
-    def persist(self, path: str | Path) -> None:
-        payload = {"ids": self._ids, "embeddings": self._embeddings}
+    @staticmethod
+    def _artifact_dir(path: str | Path) -> Path:
         target = Path(path)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("wb") as handle:
-            pickle.dump(payload, handle)
+        return target.with_suffix("") if target.suffix else target
+
+    def persist(self, path: str | Path) -> list[Path]:
+        """Persist embeddings, IDs, and FAISS index without pickle."""
+        artifact_dir = self._artifact_dir(path)
+        artifact_dir.mkdir(parents=True, exist_ok=True)
+        ids_path = artifact_dir / "ids.json"
+        emb_path = artifact_dir / "embeddings.npz"
+        ids_path.write_text(json.dumps(self._ids, ensure_ascii=False), encoding="utf-8")
+        with emb_path.open("wb") as handle:
+            np.savez(handle, embeddings=self._embeddings.astype(np.float32))
+
+        written = [ids_path, emb_path]
+        if self._faiss_index is not None:
+            try:
+                import faiss
+
+                faiss_path = artifact_dir / "index.faiss"
+                faiss.write_index(self._faiss_index, str(faiss_path))
+                written.append(faiss_path)
+            except Exception:
+                pass
+        return written
 
     def load(self, path: str | Path) -> None:
-        with Path(path).open("rb") as handle:
-            payload = pickle.load(handle)
-        self._ids = payload["ids"]
-        self._embeddings = payload["embeddings"]
+        """Load embeddings, IDs, and optional native FAISS index without pickle."""
+        artifact_dir = self._artifact_dir(path)
+        ids_path = artifact_dir / "ids.json"
+        emb_path = artifact_dir / "embeddings.npz"
+        self._ids = json.loads(ids_path.read_text(encoding="utf-8"))
+        with np.load(emb_path, allow_pickle=False) as payload:
+            self._embeddings = payload["embeddings"]
+
+        faiss_path = artifact_dir / "index.faiss"
+        if faiss_path.exists() and len(self._ids) > 0:
+            try:
+                import faiss
+
+                self._faiss_index = faiss.read_index(str(faiss_path))
+                return
+            except Exception:
+                self._faiss_index = None
+
         if len(self._ids) > 0 and self._embeddings.size > 0:
             self._build_index()
         else:
