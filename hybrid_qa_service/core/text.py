@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-_PUNCTUATION_PATTERN = re.compile(r"[?？,，.。!！:：;；]+")
+_TOKEN_CHUNK_PATTERN = re.compile(r"[a-z0-9_]+|[\u4e00-\u9fff]+")
 
 
 def normalize_query(query: str) -> str:
@@ -11,6 +11,19 @@ def normalize_query(query: str) -> str:
 
 
 def tokenize_text(text: str) -> list[str]:
-    """Tokenize text consistently across sparse retrieval, fallback vectors, and reranking."""
-    cleaned = _PUNCTUATION_PATTERN.sub(" ", text.lower())
-    return [token for token in cleaned.split() if token]
+    """Tokenize bilingual CJK and alphanumeric text for sparse retrieval and reranking.
+
+    Extracts lowercase ASCII alphanumeric tokens and, for CJK spans, emits both
+    character unigrams and overlapping bigrams so Chinese queries match without
+    requiring heavy external dictionary startup.
+    """
+    tokens: list[str] = []
+    for chunk in _TOKEN_CHUNK_PATTERN.findall(text.lower()):
+        if chunk.isascii():
+            tokens.append(chunk)
+            continue
+        chars = list(chunk)
+        tokens.extend(chars)
+        if len(chars) > 1:
+            tokens.extend(chars[idx] + chars[idx + 1] for idx in range(len(chars) - 1))
+    return tokens

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import DateTime, Engine, bindparam, create_engine, text
 
 from hybrid_qa_service.core.config import Settings
 from hybrid_qa_service.core.models import ensure_utc, utc_now
@@ -67,7 +67,7 @@ class MySQLKnowledgeETL:
             ORDER BY updated_at ASC, id ASC
             LIMIT :limit
             """
-        )
+        ).bindparams(bindparam("updated_at", type_=DateTime(timezone=True)))
         with self.engine.connect() as connection:
             rows = connection.execute(
                 sql,

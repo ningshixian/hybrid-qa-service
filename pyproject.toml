@@ -31,7 +31,7 @@ no_implicit_optional = true
 module = [
     "yaml",
     "faiss",
-    "rank_bm25",
+    "bm25s",
     "kafka",
     "apscheduler.*",
     "sentence_transformers",
